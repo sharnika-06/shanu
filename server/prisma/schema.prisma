@@ -1,0 +1,144 @@
+// Prisma schema for MindCart — Smart Shopping App
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+}
+
+model User {
+  id          String   @id @default(cuid())
+  email       String   @unique
+  name        String?
+  password    String?  // hashed — for credentials provider
+  image       String?
+  createdAt   DateTime @default(now())
+  budget      Float?   // monthly budget in INR
+  totalSaved  Float    @default(0)
+  streak      Int      @default(0)
+  lastActiveDate DateTime? // track last focus-mode day for streak calc
+
+  orders      Order[]
+  analytics   UserAnalytics[]
+  cartItems   CartItem[]
+  badges      UserBadge[]
+  accounts    Account[]
+  sessions    Session[]
+}
+
+// NextAuth models
+model Account {
+  id                 String  @id @default(cuid())
+  userId             String
+  type               String
+  provider           String
+  providerAccountId  String
+  refresh_token      String? @db.Text
+  access_token       String? @db.Text
+  expires_at         Int?
+  token_type         String?
+  scope              String?
+  id_token           String? @db.Text
+  session_state      String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Product {
+  id            String   @id @default(cuid())
+  name          String
+  description   String   @db.Text
+  price         Float    // base price in INR
+  category      String
+  brand         String
+  rating        Float    @default(4.0)
+  reviewCount   Int      @default(0)
+  images        String[] // array of image URLs
+  stock         Int      @default(100)
+  tags          String[]
+  platformPrices Json    // [{platform, price, url}]
+  reviews       Json?    // mock reviews [{name, rating, comment, date}]
+  createdAt     DateTime @default(now())
+
+  cartItems CartItem[]
+}
+
+model CartItem {
+  id        String   @id @default(cuid())
+  userId    String
+  productId String
+  quantity  Int      @default(1)
+  addedAt   DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId])
+}
+
+model Order {
+  id        String   @id @default(cuid())
+  userId    String
+  items     Json     // [{productId, name, price, quantity, image}]
+  total     Float
+  status    String   @default("confirmed") // confirmed, shipped, delivered
+  address   Json?    // {name, phone, address, pincode, city, state}
+  payment   String?  // UPI, Card, COD
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model UserAnalytics {
+  id             String   @id @default(cuid())
+  userId         String
+  date           DateTime @default(now())
+  amountSpent    Float    @default(0)
+  amountSaved    Float    @default(0)
+  mode           String   // FOCUS or EXPLORE
+  productsViewed Int      @default(0)
+  productsBought Int      @default(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Badge {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String
+  icon        String   // emoji or icon name
+  condition   String   // description of how to earn
+
+  userBadges UserBadge[]
+}
+
+model UserBadge {
+  id       String   @id @default(cuid())
+  userId   String
+  badgeId  String
+  earnedAt DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  badge Badge @relation(fields: [badgeId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, badgeId])
+}
